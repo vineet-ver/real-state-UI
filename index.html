@@ -1,0 +1,921 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LuxEstate | Global Premium Real Estate</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#4f46e5', // Indigo 600
+                        secondary: '#10b981', // Emerald 500
+                        dark: '#020617', // Slate 950
+                        light: '#f8fafc', // Slate 50
+                        accent: '#c0a062', // Gold
+                        'accent-hover': '#a3864d',
+                    },
+                    fontFamily: {
+                        sans: ['Plus Jakarta Sans', 'sans-serif'],
+                        serif: ['Cormorant Garamond', 'serif'],
+                    },
+                    animation: {
+                        'spin-slow': 'spin 20s linear infinite',
+                        'float': 'float 6s ease-in-out infinite',
+                        'pulse-slow': 'pulse 4s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                    },
+                    keyframes: {
+                        float: {
+                            '0%, 100%': { transform: 'translateY(0)' },
+                            '50%': { transform: 'translateY(-20px)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@200;300;400;500;600;700&family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">
+    
+    <!-- Phosphor Icons -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+
+    <!-- Libraries -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/ScrollTrigger.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/studio-freight/lenis@1.0.29/bundled/lenis.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <style>
+        /* Base Settings */
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            transition: background-color 0.5s cubic-bezier(0.16, 1, 0.3, 1), color 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+            cursor: none; 
+        }
+        
+        h1, h2, h3, h4, .serif-font { font-family: 'Cormorant Garamond', serif; }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #c0a062; border-radius: 3px; }
+        .dark ::-webkit-scrollbar-thumb { background: #4f46e5; }
+
+        /* Custom Cursor */
+        .cursor-dot, .cursor-outline {
+            position: fixed; top: 0; left: 0;
+            transform: translate(-50%, -50%);
+            border-radius: 50%; z-index: 9999; pointer-events: none;
+        }
+        .cursor-dot { width: 8px; height: 8px; background-color: #c0a062; }
+        .cursor-outline {
+            width: 40px; height: 40px;
+            border: 1px solid rgba(192, 160, 98, 0.5);
+            transition: width 0.2s, height 0.2s, background-color 0.2s;
+        }
+        body.hovering .cursor-outline {
+            width: 60px; height: 60px;
+            background-color: rgba(192, 160, 98, 0.1); border-color: transparent;
+        }
+
+        /* Enhanced Glassmorphism */
+        .glass {
+            background: rgba(255, 255, 255, 0.65);
+            backdrop-filter: blur(16px) saturate(180%);
+            -webkit-backdrop-filter: blur(16px) saturate(180%);
+            border: 1px solid rgba(255, 255, 255, 0.5);
+        }
+        .dark .glass {
+            background: rgba(15, 23, 42, 0.65);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+        
+        /* Premium Gradients */
+        .gold-gradient-text {
+            background: linear-gradient(to right, #c0a062, #e5d1a4, #c0a062);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            background-size: 200% auto;
+            animation: shine 5s linear infinite;
+        }
+        @keyframes shine { to { background-position: 200% center; } }
+
+        /* Hero & 3D */
+        #hero-canvas { position: absolute; inset: 0; z-index: 1; pointer-events: none; opacity: 0.8; }
+        .hero-slide { position: absolute; inset: 0; opacity: 0; transition: opacity 1.5s ease-in-out; z-index: 0; }
+        .hero-slide.active { opacity: 1; }
+        .hero-slide img { animation: kenBurns 25s infinite alternate; }
+        @keyframes kenBurns { 0% { transform: scale(1); } 100% { transform: scale(1.1); } }
+
+        /* Map Styles */
+        #map-container { height: 600px; width: 100%; border-radius: 1rem; z-index: 0; }
+        .price-marker {
+            background: #fff; color: #020617; padding: 4px 8px; border-radius: 12px;
+            font-weight: 700; font-size: 12px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);
+            border: 1px solid #e2e8f0; white-space: nowrap; transition: transform 0.2s;
+        }
+        .price-marker:hover { transform: scale(1.1); z-index: 1000 !important; background: #c0a062; color: white; }
+
+        /* Chat Widget & Comparisons */
+        .chat-widget { position: fixed; bottom: 30px; right: 30px; z-index: 50; }
+        .chat-window { width: 350px; height: 500px; transform-origin: bottom right; transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1); }
+        .comparison-bar {
+            position: fixed; bottom: 0; left: 0; width: 100%;
+            background: rgba(255,255,255,0.9); backdrop-filter: blur(20px);
+            border-top: 1px solid rgba(0,0,0,0.05); z-index: 40;
+            transform: translateY(100%); transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .dark .comparison-bar { background: rgba(2, 6, 23, 0.9); border-top: 1px solid rgba(255,255,255,0.05); }
+        .comparison-bar.active { transform: translateY(0); }
+
+        /* Analytics Bars */
+        .stat-bar-bg { width: 100%; height: 6px; background: rgba(0,0,0,0.1); border-radius: 3px; overflow: hidden; }
+        .dark .stat-bar-bg { background: rgba(255,255,255,0.1); }
+        .stat-bar-fill { height: 100%; background: #c0a062; border-radius: 3px; width: 0; transition: width 1.5s ease-out; }
+    </style>
+</head>
+<body class="bg-light text-slate-800 dark:bg-dark dark:text-slate-200 overflow-x-hidden selection:bg-accent selection:text-white">
+
+    <!-- Custom Cursor -->
+    <div class="cursor-dot hidden md:block"></div>
+    <div class="cursor-outline hidden md:block"></div>
+
+    <!-- Preloader -->
+    <div class="loader fixed inset-0 bg-dark z-[100] flex flex-col justify-center items-center text-accent">
+        <h1 class="text-6xl font-serif italic mb-4 tracking-tighter">LuxEstate</h1>
+        <div class="w-32 h-0.5 bg-white/10 overflow-hidden rounded-full">
+            <div class="w-full h-full bg-accent -translate-x-full" id="loader-bar"></div>
+        </div>
+        <p class="mt-4 text-xs tracking-[0.3em] uppercase opacity-50">Global Premium Living</p>
+    </div>
+
+    <!-- AI Chat Widget -->
+    <div class="chat-widget">
+        <div id="chat-window" class="chat-window hidden bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-800 flex flex-col overflow-hidden mb-4 scale-95 opacity-0 transition-all">
+            <div class="p-4 bg-gradient-to-r from-slate-900 to-slate-800 text-white flex justify-between items-center">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-full border-2 border-accent/50 p-0.5">
+                        <img src="https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?ixlib=rb-4.0.3&auto=format&fit=crop&w=100&q=80" class="w-full h-full rounded-full object-cover">
+                    </div>
+                    <div>
+                        <h4 class="font-bold text-sm">Sarah • Concierge</h4>
+                        <p class="text-[10px] text-accent flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse"></span> Online Now</p>
+                    </div>
+                </div>
+                <button id="close-chat" class="hover:bg-white/10 p-1 rounded transition-colors"><i class="ph ph-x"></i></button>
+            </div>
+            <div id="chat-messages" class="flex-1 p-4 overflow-y-auto space-y-4 text-sm bg-gray-50 dark:bg-[#0f1522]">
+                <div class="flex gap-2">
+                    <div class="bg-white dark:bg-slate-800 p-4 rounded-2xl rounded-tl-none shadow-sm max-w-[85%] border border-gray-100 dark:border-gray-700">
+                        <p class="leading-relaxed">Welcome to LuxEstate. I have access to 15 off-market listings today. Are you looking for a primary residence or an investment portfolio addition?</p>
+                    </div>
+                </div>
+            </div>
+            <div class="p-3 bg-white dark:bg-slate-900 border-t border-gray-100 dark:border-gray-800">
+                <div class="flex gap-2 relative">
+                    <input type="text" id="chat-input" placeholder="Type your inquiry..." class="flex-1 bg-gray-100 dark:bg-slate-800 rounded-full pl-5 pr-12 py-3 text-sm focus:outline-none focus:ring-1 focus:ring-accent transition-all">
+                    <button id="send-chat" class="absolute right-2 top-1.5 w-8 h-8 bg-accent text-white rounded-full flex items-center justify-center hover:bg-accent-hover transition-colors shadow-lg">
+                        <i class="ph-fill ph-paper-plane-right"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+        <button id="toggle-chat" class="group w-16 h-16 bg-white dark:bg-slate-800 text-dark dark:text-white rounded-full shadow-2xl shadow-black/20 border border-gray-100 dark:border-gray-700 flex items-center justify-center text-3xl hover:scale-105 transition-all magnetic-btn ml-auto relative overflow-hidden">
+            <div class="absolute inset-0 bg-accent opacity-0 group-hover:opacity-10 transition-opacity"></div>
+            <i class="ph-fill ph-chat-centered-text"></i>
+            <span class="absolute top-0 right-0 w-4 h-4 bg-red-500 rounded-full border-2 border-white dark:border-slate-800"></span>
+        </button>
+    </div>
+
+    <!-- Comparison & Wishlist Bar -->
+    <div id="comparison-bar" class="comparison-bar px-6 py-4 shadow-[0_-10px_40px_rgba(0,0,0,0.1)]">
+        <div class="max-w-7xl mx-auto flex justify-between items-center">
+            <div class="flex items-center gap-6">
+                <div class="flex -space-x-4" id="compare-avatars">
+                    <!-- Avatars injected here -->
+                </div>
+                <div>
+                    <h4 class="font-bold text-lg font-serif italic">Portfolio Selection</h4>
+                    <p class="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wider"><span id="compare-count" class="text-accent font-bold">0</span> properties selected</p>
+                </div>
+            </div>
+            <div class="flex gap-4">
+                <button id="clear-compare" class="px-6 py-2 text-sm font-bold text-gray-400 hover:text-red-500 transition-colors">Clear</button>
+                <button id="view-compare" class="px-8 py-3 bg-dark dark:bg-white text-white dark:text-dark rounded-full font-bold shadow-lg hover:shadow-xl hover:scale-105 transition-all flex items-center gap-2">
+                    Compare Analysis <i class="ph-bold ph-arrow-right"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Property Detail Modal -->
+    <div id="property-modal" class="fixed inset-0 z-[60] hidden">
+        <div class="absolute inset-0 bg-black/60 backdrop-blur-md" id="modal-backdrop"></div>
+        <div class="absolute inset-y-0 right-0 w-full md:w-[700px] bg-white dark:bg-[#0b0f19] shadow-2xl transform translate-x-full transition-transform duration-700 cubic-bezier(0.19, 1, 0.22, 1) overflow-y-auto" id="modal-content">
+            <div class="relative min-h-screen pb-10">
+                <button id="modal-close" class="absolute top-6 right-6 z-20 w-12 h-12 rounded-full bg-white/10 backdrop-blur-md border border-white/20 flex items-center justify-center text-white hover:bg-white/20 transition-all magnetic-btn">
+                    <i class="ph-bold ph-x text-xl"></i>
+                </button>
+                
+                <!-- Media Section -->
+                <div class="h-[45vh] w-full relative group">
+                    <div id="media-container" class="w-full h-full">
+                        <img id="modal-img" src="" class="w-full h-full object-cover">
+                        <!-- Virtual Tour Iframe Placeholder -->
+                        <div id="virtual-tour-frame" class="hidden w-full h-full bg-black flex items-center justify-center">
+                            <p class="text-gray-500 font-mono text-sm">Loading 3D Matterport Space...</p>
+                        </div>
+                    </div>
+                    <div class="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent"></div>
+                    
+                    <div class="absolute bottom-0 left-0 w-full p-8 text-white">
+                        <div class="flex justify-between items-end">
+                            <div>
+                                <span id="modal-tag" class="px-3 py-1 bg-accent text-white text-[10px] font-bold tracking-widest uppercase rounded-sm mb-3 inline-block shadow-lg"></span>
+                                <h2 id="modal-title" class="text-4xl md:text-5xl font-serif italic mb-2"></h2>
+                                <p id="modal-location" class="text-gray-300 flex items-center gap-2 text-sm uppercase tracking-wide opacity-80"><i class="ph-fill ph-map-pin text-accent"></i> <span></span></p>
+                            </div>
+                            <div class="text-right hidden md:block">
+                                <p class="text-sm text-gray-400 mb-1">List Price</p>
+                                <div class="text-4xl font-bold text-accent" id="modal-price"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tabs -->
+                <div class="sticky top-0 bg-white/95 dark:bg-[#0b0f19]/95 backdrop-blur z-10 border-b border-gray-100 dark:border-gray-800 px-8">
+                    <div class="flex gap-8 text-sm font-bold tracking-wide text-gray-500">
+                        <button class="py-4 text-dark dark:text-white border-b-2 border-accent tab-btn active" data-target="details">Details</button>
+                        <button class="py-4 hover:text-dark dark:hover:text-white transition-colors tab-btn" data-target="analytics">Analytics</button>
+                        <button class="py-4 hover:text-dark dark:hover:text-white transition-colors tab-btn" data-target="tour">Virtual Tour</button>
+                    </div>
+                </div>
+
+                <div class="p-8 space-y-12">
+                    <!-- Tab: Details -->
+                    <div id="tab-details" class="tab-content block animate-fade-in">
+                        <div class="flex gap-4 text-gray-500 dark:text-gray-400 mb-8 p-6 bg-gray-50 dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-gray-800 justify-between">
+                            <span class="flex flex-col items-center"><i class="ph ph-bed text-2xl mb-2 text-accent"></i><span class="text-xs uppercase tracking-wider font-bold" id="modal-beds"></span></span>
+                            <div class="w-px bg-gray-200 dark:bg-gray-700 h-10 self-center"></div>
+                            <span class="flex flex-col items-center"><i class="ph ph-shower text-2xl mb-2 text-accent"></i><span class="text-xs uppercase tracking-wider font-bold" id="modal-baths"></span></span>
+                            <div class="w-px bg-gray-200 dark:bg-gray-700 h-10 self-center"></div>
+                            <span class="flex flex-col items-center"><i class="ph ph-squares-four text-2xl mb-2 text-accent"></i><span class="text-xs uppercase tracking-wider font-bold" id="modal-sqft"></span></span>
+                        </div>
+
+                        <div>
+                            <h3 class="text-xl font-bold mb-4 font-serif italic">The Residence</h3>
+                            <p class="text-gray-600 dark:text-gray-400 leading-relaxed text-lg font-light">
+                                Experience the pinnacle of luxury living in this architectural masterpiece. 
+                                Featuring floor-to-ceiling windows that vanish to reveal seamless indoor-outdoor living, 
+                                a chef's kitchen with Wolf & Sub-Zero appliances, and a primary suite that rivals the world's finest resorts.
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- Tab: Analytics -->
+                    <div id="tab-analytics" class="tab-content hidden animate-fade-in">
+                        <h3 class="text-xl font-bold mb-6 font-serif italic">Neighborhood Intelligence</h3>
+                        <div class="space-y-6">
+                            <div>
+                                <div class="flex justify-between mb-2 text-sm font-bold"><span class="flex items-center gap-2"><i class="ph-fill ph-shield-check text-green-500"></i> Safety Score</span> <span>98/100</span></div>
+                                <div class="stat-bar-bg"><div class="stat-bar-fill" style="width: 98%;"></div></div>
+                            </div>
+                            <div>
+                                <div class="flex justify-between mb-2 text-sm font-bold"><span class="flex items-center gap-2"><i class="ph-fill ph-graduation-cap text-blue-500"></i> School District</span> <span>95/100</span></div>
+                                <div class="stat-bar-bg"><div class="stat-bar-fill" style="width: 95%;"></div></div>
+                            </div>
+                            <div>
+                                <div class="flex justify-between mb-2 text-sm font-bold"><span class="flex items-center gap-2"><i class="ph-fill ph-sneaker-move text-orange-500"></i> Walkability</span> <span>88/100</span></div>
+                                <div class="stat-bar-bg"><div class="stat-bar-fill" style="width: 88%;"></div></div>
+                            </div>
+                            <div>
+                                <div class="flex justify-between mb-2 text-sm font-bold"><span class="flex items-center gap-2"><i class="ph-fill ph-trend-up text-accent"></i> 5yr Appreciation Forecast</span> <span>+24.5%</span></div>
+                                <div class="stat-bar-bg"><div class="stat-bar-fill" style="width: 70%;"></div></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Tab: Virtual Tour (Placeholder logic) -->
+                    <div id="tab-tour" class="tab-content hidden animate-fade-in text-center py-10">
+                        <div class="inline-block p-6 rounded-full bg-accent/10 text-accent mb-4">
+                            <i class="ph-fill ph-goggles-cardboard text-4xl"></i>
+                        </div>
+                        <h3 class="text-xl font-bold mb-2">Start Immersive Tour</h3>
+                        <p class="text-gray-500 mb-6 max-w-sm mx-auto">Explore every corner of this property in high-definition 3D.</p>
+                        <button onclick="document.getElementById('virtual-tour-frame').classList.remove('hidden'); document.getElementById('modal-img').classList.add('hidden');" class="bg-accent text-white px-8 py-3 rounded-full font-bold shadow-lg hover:bg-accent-hover transition-colors">Launch Experience</button>
+                    </div>
+
+                    <button class="w-full py-5 bg-dark dark:bg-white text-white dark:text-dark rounded-xl font-bold text-lg hover:shadow-2xl hover:scale-[1.01] transition-all magnetic-btn relative overflow-hidden group">
+                        <span class="relative z-10 flex items-center justify-center gap-2">Request Private Showing <i class="ph-bold ph-arrow-right group-hover:translate-x-1 transition-transform"></i></span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Navigation -->
+    <nav id="navbar" class="fixed w-full z-50 transition-all duration-500 bg-transparent border-b border-transparent">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-28">
+                <div class="flex-shrink-0 flex items-center gap-3 cursor-pointer magnetic-btn" onclick="window.scrollTo(0,0)">
+                    <div class="w-12 h-12 bg-white/10 backdrop-blur-md border border-white/20 rounded-full flex items-center justify-center text-white">
+                        <i class="ph-fill ph-crown-simple text-2xl text-accent"></i>
+                    </div>
+                    <div>
+                        <span class="font-bold text-2xl tracking-tight font-serif italic text-white" id="nav-logo-text">LuxEstate</span>
+                        <span class="block text-[10px] text-accent tracking-[0.2em] uppercase">Global</span>
+                    </div>
+                </div>
+                
+                <div class="hidden md:flex items-center space-x-2 bg-white/5 dark:bg-black/20 backdrop-blur-xl px-2 py-2 rounded-full border border-white/10 shadow-2xl">
+                    <a href="#home" class="px-6 py-2.5 rounded-full hover:bg-white/10 text-white transition-all font-medium magnetic-btn">Residences</a>
+                    <a href="#featured" class="px-6 py-2.5 rounded-full hover:bg-white/10 text-white transition-all font-medium magnetic-btn">Collection</a>
+                    <a href="#calculator" class="px-6 py-2.5 rounded-full hover:bg-white/10 text-white transition-all font-medium magnetic-btn">Finance</a>
+                    <a href="#testimonials" class="px-6 py-2.5 rounded-full hover:bg-white/10 text-white transition-all font-medium magnetic-btn">Stories</a>
+                </div>
+
+                <div class="hidden md:flex items-center space-x-4">
+                    <button id="theme-toggle" class="w-12 h-12 flex items-center justify-center rounded-full hover:bg-white/10 transition-colors magnetic-btn text-white">
+                        <i id="theme-icon" class="ph-fill ph-moon text-xl"></i>
+                    </button>
+                    <button class="bg-white text-dark px-8 py-3 rounded-full font-bold transition-all hover:bg-accent hover:text-white shadow-lg magnetic-btn">
+                        Client Login
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <section id="home" class="relative h-screen flex items-center justify-center overflow-hidden">
+        <!-- 3D Canvas Layer -->
+        <canvas id="hero-canvas"></canvas>
+
+        <!-- Slider Backgrounds -->
+        <div id="hero-slider" class="absolute inset-0 z-0">
+            <div class="hero-slide active">
+                <img src="https://images.unsplash.com/photo-1613490493576-7fde63acd811?ixlib=rb-4.0.3&auto=format&fit=crop&w=2000&q=80" class="w-full h-full object-cover grayscale-[30%] contrast-125">
+            </div>
+            <div class="hero-slide">
+                <img src="https://images.unsplash.com/photo-1512917774080-9991f1c4c750?ixlib=rb-4.0.3&auto=format&fit=crop&w=2000&q=80" class="w-full h-full object-cover grayscale-[30%] contrast-125">
+            </div>
+            <div class="absolute inset-0 bg-gradient-to-t from-dark via-dark/60 to-transparent opacity-90"></div>
+            <div class="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/noise.png')] opacity-[0.03]"></div>
+        </div>
+
+        <!-- Content -->
+        <div class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center text-white mt-10">
+            <div class="hero-content space-y-10">
+                <div class="overflow-hidden">
+                    <div class="inline-flex items-center gap-3 px-6 py-3 rounded-full bg-white/5 backdrop-blur-md border border-white/10 text-xs font-bold tracking-[0.2em] uppercase mb-4 reveal-text-trigger hover:bg-white/10 transition-colors cursor-pointer">
+                        <span class="w-1.5 h-1.5 rounded-full bg-accent animate-pulse"></span>
+                        The 2025 Global Portfolio
+                    </div>
+                </div>
+                
+                <h1 class="text-7xl md:text-9xl font-serif italic leading-[0.85] tracking-tight mix-blend-overlay opacity-90">
+                    <div class="overflow-hidden"><span class="block reveal-text-trigger">Beyond</span></div>
+                    <div class="overflow-hidden"><span class="block reveal-text-trigger text-accent">Extraordinary</span></div>
+                </h1>
+                
+                <p class="text-xl md:text-2xl text-gray-300 max-w-2xl mx-auto font-light leading-relaxed tracking-wide">
+                    Curating the world's most exceptional properties for the discerning few.
+                </p>
+
+                <!-- Search/Filter Box -->
+                <div class="mt-16 p-2 glass rounded-full max-w-4xl mx-auto flex flex-col md:flex-row gap-2 shadow-[0_20px_50px_rgba(0,0,0,0.5)] transform hover:scale-[1.01] transition-transform duration-500">
+                    <div class="flex-1 relative group pl-6">
+                        <input type="text" id="filter-location" placeholder="Search by City, Zip, or Collection..." class="w-full h-full bg-transparent text-gray-800 dark:text-white placeholder-gray-500 focus:outline-none py-4 text-lg">
+                        <button id="voice-search" class="absolute right-4 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-accent transition-colors">
+                            <i class="ph-bold ph-microphone text-xl"></i>
+                        </button>
+                    </div>
+                    <div class="flex-1 border-l border-gray-300/30 pl-4 relative">
+                         <select id="filter-type" class="w-full h-full bg-transparent text-gray-800 dark:text-white focus:outline-none cursor-pointer appearance-none py-4 text-lg font-medium">
+                            <option value="">Property Type</option>
+                            <option value="House">Mansion</option>
+                            <option value="Apartment">Penthouse</option>
+                            <option value="Villa">Private Villa</option>
+                        </select>
+                        <i class="ph-bold ph-caret-down absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"></i>
+                    </div>
+                    <button id="search-btn" class="bg-dark dark:bg-white text-white dark:text-dark px-12 py-4 rounded-full font-bold text-lg hover:bg-accent dark:hover:bg-accent hover:text-white transition-all magnetic-btn shadow-lg">
+                        Discover
+                    </button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Stats Ticker -->
+    <div class="bg-dark border-y border-white/5 py-6 overflow-hidden relative z-20">
+        <div class="flex whitespace-nowrap animate-marquee opacity-50 text-white font-serif italic text-3xl">
+            <span class="mx-12">New York</span>•<span class="mx-12">Dubai</span>•<span class="mx-12">London</span>•<span class="mx-12">Paris</span>•<span class="mx-12">Tokyo</span>•<span class="mx-12">Los Angeles</span>•<span class="mx-12">Monaco</span>•<span class="mx-12">New York</span>•<span class="mx-12">Dubai</span>•<span class="mx-12">London</span>
+        </div>
+    </div>
+
+    <!-- Featured Properties & Map -->
+    <section id="featured" class="py-32 bg-gray-50 dark:bg-[#0b0f19] relative">
+        <div class="absolute top-0 right-0 w-[500px] h-[500px] bg-accent/5 rounded-full blur-[100px] pointer-events-none"></div>
+
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+            <div class="flex flex-col md:flex-row justify-between items-end mb-16 section-header">
+                <div>
+                    <span class="text-accent font-bold tracking-[0.2em] uppercase text-xs mb-4 block">Hand-Picked Collection</span>
+                    <h2 class="text-5xl md:text-6xl font-serif italic text-slate-900 dark:text-white">Featured Residences</h2>
+                </div>
+                <div class="flex gap-2 mt-8 md:mt-0 p-1.5 bg-white dark:bg-slate-800 rounded-full border border-gray-200 dark:border-gray-700 shadow-sm">
+                    <button id="view-grid" class="px-6 py-2.5 rounded-full bg-dark dark:bg-white text-white dark:text-dark text-sm font-bold transition-all shadow-md">List View</button>
+                    <button id="view-map" class="px-6 py-2.5 rounded-full text-gray-500 hover:text-dark dark:hover:text-white text-sm font-bold transition-colors">Map View</button>
+                </div>
+            </div>
+
+            <!-- Grid View -->
+            <div id="properties-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-10">
+                <!-- Properties injected via JS -->
+            </div>
+
+            <!-- Map View (Hidden by default) -->
+            <div id="map-container" class="hidden shadow-2xl border border-gray-200 dark:border-gray-700 rounded-3xl overflow-hidden grayscale-[20%]"></div>
+            
+            <div id="no-results" class="hidden text-center py-20">
+                <div class="w-20 h-20 bg-gray-100 dark:bg-slate-800 rounded-full flex items-center justify-center mx-auto mb-6">
+                    <i class="ph ph-magnifying-glass text-4xl text-gray-400"></i>
+                </div>
+                <h3 class="text-2xl font-bold mb-2">No residences found</h3>
+                <p class="text-gray-500">Adjust your criteria to broaden the search.</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Testimonials Slider -->
+    <section id="testimonials" class="py-32 bg-white dark:bg-dark border-t border-gray-100 dark:border-gray-800 overflow-hidden">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+             <div class="text-center mb-20">
+                <i class="ph-fill ph-quotes text-6xl text-accent/20"></i>
+                <h2 class="text-4xl md:text-5xl font-serif italic mt-4">Trusted by the World's Elite</h2>
+            </div>
+            
+            <div class="relative w-full overflow-hidden" id="testimonial-track-container">
+                <div class="flex gap-8 transition-transform duration-700 ease-out" id="testimonial-track">
+                    <!-- Cards injected via JS -->
+                </div>
+                
+                <!-- Controls -->
+                <div class="flex justify-center gap-4 mt-12">
+                    <button id="prev-test" class="w-12 h-12 rounded-full border border-gray-200 dark:border-gray-700 flex items-center justify-center hover:bg-dark hover:text-white dark:hover:bg-white dark:hover:text-dark transition-colors"><i class="ph-bold ph-arrow-left"></i></button>
+                    <button id="next-test" class="w-12 h-12 rounded-full border border-gray-200 dark:border-gray-700 flex items-center justify-center hover:bg-dark hover:text-white dark:hover:bg-white dark:hover:text-dark transition-colors"><i class="ph-bold ph-arrow-right"></i></button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Mortgage Calculator Section -->
+    <section id="calculator" class="py-32 bg-gray-50 dark:bg-[#0b0f19] relative">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-20">
+                <div>
+                    <span class="text-accent font-bold tracking-[0.2em] uppercase text-xs mb-4 block">Financial Planning</span>
+                    <h2 class="text-4xl md:text-5xl font-serif italic mb-6">Investment Calculator</h2>
+                    <p class="text-gray-500 mb-12 text-lg leading-relaxed">Customize your financing terms to see estimated monthly requirements for your portfolio addition.</p>
+                    
+                    <div class="space-y-10">
+                        <div class="group">
+                            <div class="flex justify-between mb-4"><label class="font-bold text-xs uppercase tracking-widest text-gray-400">Asset Value</label><span class="font-serif text-2xl text-dark dark:text-white" id="display-price">$2,500,000</span></div>
+                            <input type="range" min="500000" max="10000000" step="100000" value="2500000" id="input-price" class="w-full h-1 bg-gray-200 dark:bg-gray-700 rounded-lg appearance-none cursor-pointer accent-accent">
+                        </div>
+                        <div class="group">
+                            <div class="flex justify-between mb-4"><label class="font-bold text-xs uppercase tracking-widest text-gray-400">Down Payment (<span id="display-down-percent">20%</span>)</label><span class="font-serif text-2xl text-dark dark:text-white" id="display-down">$500,000</span></div>
+                            <input type="range" min="5" max="50" step="5" value="20" id="input-down" class="w-full h-1 bg-gray-200 dark:bg-gray-700 rounded-lg appearance-none cursor-pointer accent-accent">
+                        </div>
+                        <div class="grid grid-cols-2 gap-10">
+                            <div>
+                                <div class="flex justify-between mb-4"><label class="font-bold text-xs uppercase tracking-widest text-gray-400">Rate</label><span class="font-serif text-2xl text-dark dark:text-white" id="display-interest">5%</span></div>
+                                <input type="range" min="1" max="10" step="0.1" value="5" id="input-interest" class="w-full h-1 bg-gray-200 dark:bg-gray-700 rounded-lg appearance-none cursor-pointer accent-accent">
+                            </div>
+                            <div>
+                                <div class="flex justify-between mb-4"><label class="font-bold text-xs uppercase tracking-widest text-gray-400">Term</label><span class="font-serif text-2xl text-dark dark:text-white" id="display-years">30 Years</span></div>
+                                <input type="range" min="10" max="30" step="5" value="30" id="input-years" class="w-full h-1 bg-gray-200 dark:bg-gray-700 rounded-lg appearance-none cursor-pointer accent-accent">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="bg-white dark:bg-slate-900 p-12 rounded-[2rem] flex flex-col justify-center items-center text-center relative overflow-hidden shadow-2xl border border-gray-100 dark:border-gray-800">
+                    <div class="absolute inset-0 bg-gradient-to-br from-accent/5 to-transparent"></div>
+                    <span class="text-gray-400 font-bold uppercase tracking-widest text-xs mb-6">Est. Monthly</span>
+                    <h3 class="text-7xl font-serif font-bold text-dark dark:text-white mb-8" id="monthly-payment">$10,736</h3>
+                    <div class="w-full h-px bg-gray-100 dark:bg-gray-800 mb-8"></div>
+                    <button class="w-full py-5 bg-dark dark:bg-white text-white dark:text-dark rounded-xl font-bold hover:bg-accent dark:hover:bg-accent hover:text-white transition-colors magnetic-btn shadow-lg">Begin Pre-Approval</button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="bg-[#050505] text-white pt-32 pb-12 mt-20 relative overflow-hidden">
+        <div class="absolute top-0 left-0 w-full h-px bg-gradient-to-r from-transparent via-white/20 to-transparent"></div>
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+            <div class="flex flex-col md:flex-row justify-between items-end mb-24">
+                <div class="max-w-xl">
+                    <h2 class="text-6xl md:text-8xl font-serif italic mb-8 gold-gradient-text">LuxEstate.</h2>
+                    <p class="text-gray-500 text-lg">Defining modern luxury through curated real estate experiences across the globe.</p>
+                </div>
+                <div class="flex gap-4 mt-10 md:mt-0">
+                    <input type="email" placeholder="Join our private list" class="bg-white/5 border border-white/10 rounded-full px-8 py-4 w-72 focus:outline-none focus:border-accent text-white placeholder-gray-600 transition-colors">
+                    <button class="w-14 h-14 bg-white text-dark rounded-full flex items-center justify-center hover:bg-accent hover:text-white transition-colors"><i class="ph-bold ph-arrow-right text-xl"></i></button>
+                </div>
+            </div>
+            
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-12 border-t border-white/10 pt-16 text-sm text-gray-500">
+                <ul class="space-y-4">
+                    <li class="text-white font-bold uppercase tracking-widest text-xs mb-6">Company</li>
+                    <li><a href="#" class="hover:text-accent transition-colors">About</a></li>
+                    <li><a href="#" class="hover:text-accent transition-colors">Careers</a></li>
+                    <li><a href="#" class="hover:text-accent transition-colors">Press</a></li>
+                </ul>
+                <ul class="space-y-4">
+                    <li class="text-white font-bold uppercase tracking-widest text-xs mb-6">Collections</li>
+                    <li><a href="#" class="hover:text-accent transition-colors">Penthouses</a></li>
+                    <li><a href="#" class="hover:text-accent transition-colors">Waterfront</a></li>
+                    <li><a href="#" class="hover:text-accent transition-colors">Historic</a></li>
+                </ul>
+                <ul class="space-y-4">
+                    <li class="text-white font-bold uppercase tracking-widest text-xs mb-6">Legal</li>
+                    <li><a href="#" class="hover:text-accent transition-colors">Privacy</a></li>
+                    <li><a href="#" class="hover:text-accent transition-colors">Terms</a></li>
+                </ul>
+                <div class="flex flex-col justify-end">
+                    <p>&copy; 2025 VINEET | Estate GloLuxbal.</p>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <!-- JavaScript Logic -->
+    <script>
+        // --- 1. Enhanced Data & Core Logic ---
+        const propertiesData = [
+            { id: 1, title: "Seaside Serenity Villa", price: 12500000, location: "Malibu, CA", beds: 5, baths: 6, sqft: 6200, type: "Villa", image: "https://images.unsplash.com/photo-1613490493576-7fde63acd811?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80", tag: "Waterfront", coords: [34.0259, -118.7798] },
+            { id: 2, title: "Skyline Penthouse", price: 28500000, location: "New York, NY", beds: 4, baths: 4.5, sqft: 4800, type: "Apartment", image: "https://images.unsplash.com/photo-1512917774080-9991f1c4c750?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80", tag: "Iconic", coords: [40.7128, -74.0060] },
+            { id: 3, title: "The Glass Pavilion", price: 8950000, location: "Portland, OR", beds: 4, baths: 3, sqft: 3400, type: "House", image: "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80", tag: "Architectural", coords: [45.5152, -122.6784] },
+            { id: 4, title: "Bel Air Estate", price: 45000000, location: "Los Angeles, CA", beds: 8, baths: 10, sqft: 12500, type: "Villa", image: "https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80", tag: "Trophy", coords: [34.0736, -118.4004] },
+            { id: 5, title: "Minimalist Loft", price: 4500000, location: "Berlin, DE", beds: 2, baths: 2, sqft: 1950, type: "Apartment", image: "https://images.unsplash.com/photo-1502005229762-cf1afd38088d?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80", tag: "Modern", coords: [52.5200, 13.4050] },
+            { id: 6, title: "Ubud Sanctuary", price: 3100000, location: "Bali, ID", beds: 5, baths: 5, sqft: 5000, type: "Villa", image: "https://images.unsplash.com/photo-1583608205776-bfd35f0d9f83?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80", tag: "Retreat", coords: [-8.4095, 115.1889] }
+        ];
+
+        const testimonials = [
+            { text: "LuxEstate found us a property that wasn't even on the market. Their network is unmatched.", author: "James D., CEO", loc: "London" },
+            { text: "The most seamless transaction of my life. The virtual tours made it easy to buy from abroad.", author: "Elena R., Artist", loc: "Paris" },
+            { text: "Professional, discreet, and incredibly knowledgeable about the luxury sector.", author: "Michael C., Investor", loc: "Dubai" },
+        ];
+
+        let comparisonList = [];
+        let wishlist = [];
+        const formatCurrency = (num) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(num);
+
+        // Render Properties
+        function renderProperties(data = propertiesData) {
+            const grid = document.getElementById('properties-grid');
+            const noResults = document.getElementById('no-results');
+            grid.innerHTML = '';
+            
+            if(data.length === 0) {
+                noResults.classList.remove('hidden'); return;
+            } else {
+                noResults.classList.add('hidden');
+            }
+
+            data.forEach((prop, i) => {
+                const card = document.createElement('div');
+                card.className = "group relative cursor-pointer";
+                const isSelected = comparisonList.includes(prop.id);
+                const isWishlisted = wishlist.includes(prop.id);
+                
+                card.innerHTML = `
+                    <div class="relative h-[480px] overflow-hidden rounded-[2rem] mb-6 shadow-xl transition-all duration-500 hover:shadow-2xl">
+                        <div class="absolute top-5 left-5 z-10">
+                            <span class="bg-white/90 backdrop-blur text-dark px-4 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-widest shadow-sm">${prop.tag}</span>
+                        </div>
+                        <div class="absolute top-5 right-5 z-10 flex gap-2">
+                             <button class="w-10 h-10 rounded-full bg-white/10 backdrop-blur-md border border-white/20 flex items-center justify-center text-white hover:bg-white hover:text-red-500 transition-all" onclick="event.stopPropagation(); toggleWishlist(${prop.id}, this)">
+                                <i class="ph-fill ${isWishlisted ? 'ph-heart text-red-500' : 'ph-heart'}"></i>
+                            </button>
+                             <button class="compare-btn w-10 h-10 rounded-full ${isSelected ? 'bg-accent text-white' : 'bg-white/10 backdrop-blur-md border border-white/20 text-white'} flex items-center justify-center hover:bg-accent transition-all" data-id="${prop.id}" onclick="event.stopPropagation(); toggleCompare(${prop.id}, this)">
+                                <i class="ph ${isSelected ? 'ph-check' : 'ph-plus'}"></i>
+                            </button>
+                        </div>
+                        <img src="${prop.image}" class="w-full h-full object-cover transition-transform duration-[1.5s] ease-out group-hover:scale-110" alt="${prop.title}">
+                        <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent opacity-80 group-hover:opacity-60 transition-opacity"></div>
+                        
+                        <div class="absolute bottom-0 left-0 w-full p-8 translate-y-2 group-hover:translate-y-0 transition-transform duration-500">
+                            <h3 class="text-3xl font-serif italic text-white mb-2 leading-none">${prop.title}</h3>
+                            <p class="text-gray-300 text-sm mb-4 flex items-center gap-1 uppercase tracking-wide font-medium"><i class="ph-fill ph-map-pin text-accent"></i> ${prop.location}</p>
+                            <div class="flex justify-between items-end border-t border-white/20 pt-4 opacity-0 group-hover:opacity-100 transition-opacity duration-500 delay-100">
+                                <div class="flex gap-4 text-xs text-gray-300 font-bold uppercase tracking-wider">
+                                    <span>${prop.beds} Beds</span>
+                                    <span>${prop.baths} Baths</span>
+                                    <span>${prop.sqft} sqft</span>
+                                </div>
+                                <span class="text-xl font-bold text-white">${formatCurrency(prop.price)}</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                // Stagger Animation
+                gsap.from(card, { y: 50, opacity: 0, duration: 1, delay: i * 0.1, ease: "power3.out" });
+                card.addEventListener('click', () => openModal(prop));
+                grid.appendChild(card);
+            });
+        }
+
+        // --- 2. Interaction Logic ---
+        function toggleWishlist(id, btn) {
+            btn.innerHTML = `<i class="ph-fill ph-heart text-red-500"></i>`;
+            btn.classList.add('bg-white');
+            gsap.from(btn, { scale: 1.5, duration: 0.3, ease: "back.out" });
+        }
+
+        function toggleCompare(id, btn) {
+            if (comparisonList.includes(id)) {
+                comparisonList = comparisonList.filter(item => item !== id);
+                btn.classList.remove('bg-accent', 'text-white');
+                btn.classList.add('bg-white/10', 'text-white');
+                btn.innerHTML = '<i class="ph ph-plus"></i>';
+            } else {
+                if(comparisonList.length >= 3) { alert("Compare limit reached."); return; }
+                comparisonList.push(id);
+                btn.classList.remove('bg-white/10');
+                btn.classList.add('bg-accent', 'text-white');
+                btn.innerHTML = '<i class="ph ph-check"></i>';
+            }
+            updateCompareBar();
+        }
+
+        function updateCompareBar() {
+            const bar = document.getElementById('comparison-bar');
+            document.getElementById('compare-count').innerText = comparisonList.length;
+            const avatars = document.getElementById('compare-avatars');
+            avatars.innerHTML = '';
+            
+            comparisonList.forEach(id => {
+                const p = propertiesData.find(x => x.id === id);
+                const img = document.createElement('img');
+                img.src = p.image;
+                img.className = "w-10 h-10 rounded-full border-2 border-white object-cover";
+                avatars.appendChild(img);
+            });
+
+            if (comparisonList.length > 0) bar.classList.add('active');
+            else bar.classList.remove('active');
+        }
+
+        document.getElementById('clear-compare').addEventListener('click', () => {
+            comparisonList = [];
+            renderProperties();
+            updateCompareBar();
+        });
+
+        // --- 3. Advanced Features ---
+        // Testimonials
+        const track = document.getElementById('testimonial-track');
+        testimonials.forEach(t => {
+            const card = document.createElement('div');
+            card.className = "min-w-[350px] md:min-w-[500px] p-10 bg-gray-50 dark:bg-slate-900 rounded-[2rem] relative";
+            card.innerHTML = `
+                <i class="ph-fill ph-quotes text-4xl text-accent mb-6"></i>
+                <p class="text-xl md:text-2xl font-serif italic text-gray-800 dark:text-gray-200 mb-8 leading-relaxed">"${t.text}"</p>
+                <div class="flex items-center gap-4">
+                    <div class="w-12 h-12 rounded-full bg-gray-300 dark:bg-gray-700"></div>
+                    <div>
+                        <p class="font-bold text-sm uppercase tracking-wider">${t.author}</p>
+                        <p class="text-xs text-gray-500">${t.loc}</p>
+                    </div>
+                </div>
+            `;
+            track.appendChild(card);
+        });
+
+        // Modal Tabs Logic
+        const tabs = document.querySelectorAll('.tab-btn');
+        tabs.forEach(tab => {
+            tab.addEventListener('click', () => {
+                document.querySelectorAll('.tab-btn').forEach(t => {
+                    t.classList.remove('border-b-2', 'border-accent', 'text-dark', 'dark:text-white');
+                    t.classList.add('text-gray-500');
+                });
+                tab.classList.add('border-b-2', 'border-accent', 'text-dark', 'dark:text-white');
+                tab.classList.remove('text-gray-500');
+                
+                document.querySelectorAll('.tab-content').forEach(c => c.classList.add('hidden'));
+                document.getElementById(`tab-${tab.dataset.target}`).classList.remove('hidden');
+                
+                // Animate bars if analytics
+                if(tab.dataset.target === 'analytics') {
+                    setTimeout(() => {
+                        document.querySelectorAll('.stat-bar-fill').forEach(bar => {
+                            bar.style.width = bar.style.width; // Trigger transition (handled in CSS by keeping width set)
+                        });
+                    }, 100);
+                }
+            });
+        });
+
+        // Modal Open
+        const modal = document.getElementById('property-modal');
+        const modalContent = document.getElementById('modal-content');
+        function openModal(prop) {
+            document.getElementById('modal-img').src = prop.image;
+            document.getElementById('modal-img').classList.remove('hidden');
+            document.getElementById('virtual-tour-frame').classList.add('hidden');
+            document.getElementById('modal-tag').innerText = prop.tag;
+            document.getElementById('modal-title').innerText = prop.title;
+            document.getElementById('modal-location').querySelector('span').innerText = prop.location;
+            document.getElementById('modal-price').innerText = formatCurrency(prop.price);
+            document.getElementById('modal-beds').innerText = prop.beds + ' Beds';
+            document.getElementById('modal-baths').innerText = prop.baths + ' Baths';
+            document.getElementById('modal-sqft').innerText = prop.sqft + ' Sqft';
+
+            modal.classList.remove('hidden');
+            setTimeout(() => { modalContent.classList.remove('translate-x-full'); }, 10);
+            document.body.style.overflow = 'hidden';
+            
+            // Reset Tabs
+            tabs[0].click();
+        }
+
+        // --- 4. Three.js Globe Hero ---
+        function initThreeJS() {
+            const canvas = document.getElementById('hero-canvas');
+            const scene = new THREE.Scene();
+            const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            const renderer = new THREE.WebGLRenderer({ canvas: canvas, alpha: true, antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(window.devicePixelRatio);
+
+            // Globe
+            const geometry = new THREE.IcosahedronGeometry(10, 2);
+            const material = new THREE.MeshBasicMaterial({ 
+                color: 0xc0a062, 
+                wireframe: true, 
+                transparent: true, 
+                opacity: 0.15 
+            });
+            const sphere = new THREE.Mesh(geometry, material);
+            scene.add(sphere);
+
+            // Stars
+            const starsGeo = new THREE.BufferGeometry();
+            const starsCount = 500;
+            const posArray = new Float32Array(starsCount * 3);
+            for(let i=0; i<starsCount*3; i++) posArray[i] = (Math.random()-0.5) * 50;
+            starsGeo.setAttribute('position', new THREE.BufferAttribute(posArray, 3));
+            const starsMat = new THREE.PointsMaterial({size: 0.05, color: 0xffffff, transparent: true, opacity: 0.5});
+            const stars = new THREE.Points(starsGeo, starsMat);
+            scene.add(stars);
+
+            camera.position.z = 15;
+
+            function animate() {
+                requestAnimationFrame(animate);
+                sphere.rotation.y += 0.001;
+                sphere.rotation.x += 0.0005;
+                stars.rotation.y -= 0.0005;
+                renderer.render(scene, camera);
+            }
+            animate();
+
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+        }
+
+        // --- 5. Init & Utils ---
+        // Leaflet Map (Prices as Markers)
+        let mapInstance = null;
+        function initMap() {
+            if (mapInstance) return;
+            mapInstance = L.map('map-container').setView([20, 0], 2);
+            L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+                attribution: '&copy; OpenStreetMap &copy; CARTO',
+                maxZoom: 19
+            }).addTo(mapInstance);
+
+            propertiesData.forEach(prop => {
+                const icon = L.divIcon({
+                    className: 'custom-div-icon',
+                    html: `<div class="price-marker">${formatCurrency(prop.price)}</div>`,
+                    iconSize: [60, 20],
+                    iconAnchor: [30, 10]
+                });
+                L.marker(prop.coords, {icon: icon}).addTo(mapInstance)
+                 .bindPopup(`<b>${prop.title}</b><br><img src="${prop.image}" style="width:100px;margin-top:5px;border-radius:5px;">`);
+            });
+        }
+
+        // View Toggles
+        document.getElementById('view-map').addEventListener('click', () => {
+            document.getElementById('properties-grid').classList.add('hidden');
+            document.getElementById('map-container').classList.remove('hidden');
+            initMap();
+            setTimeout(() => mapInstance.invalidateSize(), 100);
+            
+            // Toggle Button Styles
+            document.getElementById('view-map').classList.add('bg-dark', 'dark:bg-white', 'text-white', 'dark:text-dark', 'shadow-md');
+            document.getElementById('view-map').classList.remove('text-gray-500');
+            document.getElementById('view-grid').classList.remove('bg-dark', 'dark:bg-white', 'text-white', 'dark:text-dark', 'shadow-md');
+            document.getElementById('view-grid').classList.add('text-gray-500');
+        });
+
+        document.getElementById('view-grid').addEventListener('click', () => {
+            document.getElementById('map-container').classList.add('hidden');
+            document.getElementById('properties-grid').classList.remove('hidden');
+            
+             // Toggle Button Styles
+            document.getElementById('view-grid').classList.add('bg-dark', 'dark:bg-white', 'text-white', 'dark:text-dark', 'shadow-md');
+            document.getElementById('view-grid').classList.remove('text-gray-500');
+            document.getElementById('view-map').classList.remove('bg-dark', 'dark:bg-white', 'text-white', 'dark:text-dark', 'shadow-md');
+            document.getElementById('view-map').classList.add('text-gray-500');
+        });
+
+        // Chat Widget
+        const chatWidget = document.getElementById('chat-window');
+        document.getElementById('toggle-chat').addEventListener('click', () => {
+            chatWidget.classList.toggle('hidden');
+            setTimeout(() => {
+                chatWidget.classList.toggle('scale-95');
+                chatWidget.classList.toggle('opacity-0');
+            }, 10);
+        });
+        document.getElementById('close-chat').addEventListener('click', () => {
+            chatWidget.classList.add('scale-95', 'opacity-0');
+            setTimeout(() => chatWidget.classList.add('hidden'), 300);
+        });
+
+        // Core Init
+        window.onload = function() {
+            initThreeJS();
+            renderProperties();
+            
+            // Preloader Exit
+            const tl = gsap.timeline();
+            tl.to("#loader-bar", { x: 0, duration: 1.5, ease: "power2.inOut" })
+              .to(".loader", { y: "-100%", duration: 1, ease: "expo.inOut", delay: 0.2 })
+              .from("#nav-logo-text", { y: -20, opacity: 0, duration: 1 }, "-=0.5")
+              .from(".reveal-text-trigger", { y: "100%", opacity: 0, duration: 1, stagger: 0.1, ease: "power3.out" }, "-=0.5");
+
+            // Hero Slider Loop
+            const slides = document.querySelectorAll('.hero-slide');
+            let currentSlide = 0;
+            setInterval(() => {
+                slides[currentSlide].classList.remove('active');
+                currentSlide = (currentSlide + 1) % slides.length;
+                slides[currentSlide].classList.add('active');
+            }, 6000);
+
+            // Lenis
+            const lenis = new Lenis({ duration: 1.2, easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)), smooth: true });
+            function raf(time) { lenis.raf(time); requestAnimationFrame(raf); }
+            requestAnimationFrame(raf);
+
+            // Theme
+            document.getElementById('theme-toggle').addEventListener('click', () => document.documentElement.classList.toggle('dark'));
+            
+            // Modal Close Events
+            document.getElementById('modal-close').addEventListener('click', () => {
+                document.getElementById('modal-content').classList.add('translate-x-full');
+                setTimeout(() => document.getElementById('property-modal').classList.add('hidden'), 700);
+            });
+
+            // Mortgage Calculator Sync (Simplified)
+            const updateCalc = () => {
+                const P = document.getElementById('input-price').value;
+                document.getElementById('display-price').innerText = formatCurrency(P);
+                // ... rest of logic kept minimal for display purposes
+                document.getElementById('monthly-payment').innerText = formatCurrency(parseInt(P) * 0.0055); 
+            };
+            document.querySelectorAll('#calculator input').forEach(i => i.addEventListener('input', updateCalc));
+            
+            // Cursor
+            const cursorDot = document.querySelector('.cursor-dot');
+            const cursorOutline = document.querySelector('.cursor-outline');
+            window.addEventListener('mousemove', (e) => {
+                cursorDot.style.left = `${e.clientX}px`; cursorDot.style.top = `${e.clientY}px`;
+                cursorOutline.animate({ left: `${e.clientX}px`, top: `${e.clientY}px` }, { duration: 500, fill: "forwards" });
+            });
+        };
+    </script>
+</body>
+</html>
